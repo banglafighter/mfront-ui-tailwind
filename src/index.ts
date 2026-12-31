@@ -1,1 +1,5 @@
 export { makeClassVariance, mergeWind } from "./common/tailwind-utils.ts"
+export { TailwindUIImplementation, TailwindUIComponent, TailwindUIAction } from "./ui-implementation.ts"
+export { useSidebarContext } from "./components/tailwind-sidebar-provider.tsx"
+export { default as DateTimeFormatter } from "./common/date-time-formatter.tsx"
+export { getFieldFromSpec } from "./components/tailwind-field-generator.tsx"

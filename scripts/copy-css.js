@@ -1,5 +1,6 @@
-import fs from "fs";
+import { cpSync } from "node:fs"
 
-fs.copyFileSync("src/mfront-default-style.css", "dist/mfront-default-style.css");
-
-console.log("File copied");
+cpSync("src", "dist", {
+    recursive: true,
+    filter: file => !/\.tsx?$/.test(file),
+})
