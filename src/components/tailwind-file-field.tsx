@@ -5,6 +5,7 @@ import {
     setInputElementVirtualRef,
     toast,
     UICommonUtil,
+    useUIUtil,
     useFieldHelper
 } from "mfront-ui"
 import { type ChangeEvent, useState } from "mfront-runtime"
@@ -38,6 +39,8 @@ export function TailwindFileField(
         relativeUrl,
         ...props
     }: WebFileFieldProps) {
+    const {isNativeMobile, isNativeTablet} = useUIUtil()
+    const useNativePicker = isNativeMobile() || isNativeTablet()
     const [fileValue, setFileValue] = useState<File | File[] | null>(null)
     const [internalError, setInternalError] = useState<string | null>(null)
     const {fieldRef, handleChange} = useFieldHelper<HTMLInputElement>({name, defaultValue, engine, onChange})
@@ -212,6 +215,7 @@ export function TailwindFileField(
             element={(labelId: string) => (
                 <>
                     <Dropzone
+                        disabled={props.disabled}
                         accept={_acceptedFiles}
                         multiple={multiple}
                         maxFiles={maxFiles}
@@ -223,6 +227,23 @@ export function TailwindFileField(
                         }}
                     >
                         {({getRootProps, getInputProps, isDragActive}: DropzoneState) => {
+                            if (useNativePicker) {
+                                return (
+                                    <div>
+                                        {centerContent}
+                                        <input
+                                            {...getInputProps({id: labelId, name, style: {}, tabIndex: 0, ...(props.accept ? {accept: props.accept} : {})})}
+                                            disabled={props.disabled}
+                                            required={required}
+                                            capture={props.capture}
+                                            aria-invalid={isError || !!internalError}
+                                            className="block w-full text-sm file:mr-3 file:rounded-md file:bg-secondary file:px-3 file:py-2 file:text-secondary-foreground"
+                                        />
+                                        {internalError && <p className="text-danger">{internalError}</p>}
+                                        {getHints()}
+                                    </div>
+                                )
+                            }
                             return (
                                 <div
                                     aria-invalid={isError}

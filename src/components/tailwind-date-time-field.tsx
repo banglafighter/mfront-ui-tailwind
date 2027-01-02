@@ -1,7 +1,7 @@
 import type {CalendarMonthYearSelection, FieldValueType, PopoverPosition, WebDateTimeFieldProps} from "mfront-ui"
-import { format } from "date-fns"
+import { format, isValid, parseISO } from "date-fns"
 import {TailwindPopover} from "./tailwind-popover.tsx"
-import {Button, setInputElementVirtualRef, UICommonUtil, useFieldHelper} from "mfront-ui"
+import {Button, setInputElementVirtualRef, UICommonUtil, useFieldHelper, useUIUtil} from "mfront-ui"
 import {CalendarIcon} from "lucide-react"
 import {useState} from "mfront-runtime"
 import {TailwindInputFrame} from "./tailwind-input-frame.tsx"
@@ -26,13 +26,17 @@ export function TailwindDateTimeField(
         placeholder,
         onChange,
         monthYearSelection,
-        valueFormat = "dd/MM/yyyy",
+        valueFormat: customFormat,
         displayFormat = "dd/MM/yyyy",
         position = "center",
         dateInputType = "single",
         showTimePicker = false,
         ...props
     }: WebDateTimeFieldProps) {
+    const {isNativeMobile, isNativeTablet} = useUIUtil()
+    const useNativePicker = isNativeMobile() || isNativeTablet()
+    const withTime = showTimePicker && dateInputType === "single"
+    const valueFormat = customFormat ?? (withTime && useNativePicker ? "dd/MM/yyyy HH:mm" : "dd/MM/yyyy")
     const {fieldRef, handleChange} = useFieldHelper<HTMLInputElement>({name, defaultValue, engine, onChange})
     const {gridItemProps} = UICommonUtil.extractGridItemProps(props as Record<string, any>)
     const [inputValue, setInputValue] = useState<FieldValueType>(defaultValue)
@@ -45,28 +49,54 @@ export function TailwindDateTimeField(
         setValue: (value: string) => (setInputValue(value))
     })
 
+    const updateValue = (value: string) => {
+        setInputValue(value)
+        const target = {name, value} as HTMLInputElement
+        handleChange({target, currentTarget: target} as ChangeEvent<HTMLInputElement>)
+    }
+
     const handleInputChange = (selected: Date | DateRange | undefined) => {
-        let value: any = null
-        if (selected && selected instanceof Date) {
-            value = DateTimeFormatter.getFormattedDate(valueFormat, selected)
-        }
-        if (value) {
-            setInputValue(value)
-            const event = {
-                target: {
-                    name,
-                    value: value,
-                } as HTMLInputElement,
-                currentTarget: {
-                    name,
-                    value: value,
-                } as HTMLInputElement,
-            } as ChangeEvent<HTMLInputElement>
-            handleChange(event)
+        if (selected instanceof Date) {
+            updateValue(DateTimeFormatter.getFormattedDate(valueFormat, selected))
         }
     }
 
     const getCalenderView = (labelId: string) => {
+        if (useNativePicker) {
+            const range = dateInputType === "range"
+            const values = String(inputValue ?? "").split(" - ")
+            const nativeValue = (value: string) => {
+                if (!value) {
+                    return ""
+                }
+                let date = DateTimeFormatter.getDateFromSting(value, valueFormat)
+                if (!isValid(date) && withTime && !customFormat) {
+                    date = DateTimeFormatter.getDateFromSting(value, "dd/MM/yyyy")
+                }
+                return isValid(date) ? format(date, withTime ? "yyyy-MM-dd'T'HH:mm" : "yyyy-MM-dd") : ""
+            }
+            const picker = (index: number) => (
+                <input
+                    id={index === 0 ? labelId : labelId + "-end"}
+                    type={withTime ? "datetime-local" : "date"}
+                    aria-label={range ? (index === 0 ? "Start date" : "End date") : props["aria-label"]}
+                    className={props.inputClassName ?? "w-full min-w-0 rounded-md border bg-background px-3 py-2"}
+                    disabled={props.disabled}
+                    readOnly={props.readOnly}
+                    required={required}
+                    min={index === 1 ? nativeValue(values[0]) || props.min : props.min}
+                    max={props.max}
+                    value={nativeValue(values[index] ?? "")}
+                    onChange={event => {
+                        const date = parseISO(event.target.value)
+                        values[index] = isValid(date) ? format(date, valueFormat) : ""
+                        updateValue(range && values.some(Boolean) ? values.join(" - ") : values[0] || "")
+                    }}
+                />
+            )
+            return range ? <div className="flex gap-2">{picker(0)}{picker(1)}</div> : picker(0)
+        }
+
         if (dateInputType === "range") {
             return (
                 <CalendarRangeInput

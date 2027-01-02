@@ -2,7 +2,7 @@ import type {Area} from "react-easy-crop"
 
 export class CameraUtil {
 
-    static async openCamera(deviceId?: string): Promise<MediaStream> {
+    static async openCamera(deviceId?: string, facingMode = "user"): Promise<MediaStream> {
         if (!navigator.mediaDevices?.getUserMedia) {
             throw new Error("Camera access requires HTTPS or localhost")
         }
@@ -16,7 +16,7 @@ export class CameraUtil {
                 ...(deviceId ? {
                     deviceId: {exact: deviceId}
                 } : {
-                    facingMode: {ideal: "user"}
+                    facingMode: {ideal: facingMode}
                 })
             }
         })

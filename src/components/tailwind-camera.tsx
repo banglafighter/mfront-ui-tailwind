@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "mfront-runtime"
 import type {WebCameraProps} from "mfront-ui"
 import {
+    useUIUtil,
     Badge,
     Button,
     Card,
@@ -18,6 +19,7 @@ import {
 import {_t} from "mfront-runtime"
 import {
     CameraIcon,
+    SwitchCameraIcon,
     CheckIcon,
     RotateCcwIcon,
     ZoomInIcon,
@@ -59,6 +61,8 @@ export function TailwindCamera({
     onError
 }: WebCameraProps) {
 
+    const {isNativeMobile} = useUIUtil()
+    const [facing, setFacing] = useState<"user" | "environment">("user")
     const videoRef = useRef<HTMLVideoElement>(null)
     const streamRef = useRef<MediaStream | null>(null)
     const mountedRef = useRef(false)
@@ -124,7 +128,7 @@ export function TailwindCamera({
         setConfirmed(false)
     }
 
-    async function startCamera(selectedDeviceId?: string) {
+    async function startCamera(selectedDeviceId?: string, direction = facing) {
         if (disabled) return
 
         stopCamera()
@@ -140,7 +144,7 @@ export function TailwindCamera({
         setResolution("")
 
         try {
-            let stream = await CameraUtil.openCamera(selectedDeviceId)
+            let stream = await CameraUtil.openCamera(selectedDeviceId, direction)
 
             if (!isActive()) {
                 CameraUtil.stopCamera(stream)
@@ -149,7 +153,7 @@ export function TailwindCamera({
 
             streamRef.current = stream
 
-            const cameraDevices = await CameraUtil.getDevices()
+            const cameraDevices = isNativeMobile() ? [] : await CameraUtil.getDevices()
 
             if (!isActive()) return
 
@@ -193,6 +197,11 @@ export function TailwindCamera({
 
             const settings = stream.getVideoTracks()[0]?.getSettings()
 
+            if (isNativeMobile()) {
+                const active = settings?.facingMode ?? direction
+                setFacing(active === "environment" ? "environment" : "user")
+                setMirrored(active === "user" && mirrorPreview)
+            }
             setDevices(cameraDevices)
             setDeviceId(settings?.deviceId || "")
             setResolution(`${video.videoWidth} × ${video.videoHeight}`)
@@ -377,7 +386,21 @@ export function TailwindCamera({
     }
 
     const renderCameraSelector = () => {
-        if (capturedImage || !devices.length) return null
+        if (capturedImage) {
+            return null
+        }
+        if (isNativeMobile()) {
+            return (
+                <Button type="button" variant="outline" disabled={disabled || loading || processing || !ready}
+                        onClick={() => startCamera(undefined, facing === "user" ? "environment" : "user")}>
+                    <SwitchCameraIcon/>
+                    {_t("Switch camera")}
+                </Button>
+            )
+        }
+        if (!devices.length) {
+            return null
+        }
 
         return (
             <SelectField
